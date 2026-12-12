@@ -19,12 +19,10 @@
 
 ---
 
-<!-- 截图：把图片放进 docs/screenshots/ 后，删掉下面这段注释的 <!-- 和 --> 即可
 <p align="center">
   <img src="docs/screenshots/ui-clone.png" width="48%" alt="音色克隆页">
   <img src="docs/screenshots/ui-synth.png" width="48%" alt="批量合成页">
 </p>
--->
 
 ## 目录
 
