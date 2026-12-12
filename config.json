@@ -1,0 +1,20 @@
+{
+  "model_id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "model_dir": "",
+  "device": "auto",
+  "dtype": "auto",
+  "attn": "auto",
+  "language": "Chinese",
+  "use_modelscope": true,
+  "voices_dir": "voices",
+  "output_dir": "output",
+  "max_chars_per_file": 40,
+  "batch_size": 4,
+  "mp3_bitrate": "192k",
+  "post": {
+    "enabled": true,
+    "semitone": -1.5,
+    "tempo": 0.94,
+    "hall": true
+  }
+}

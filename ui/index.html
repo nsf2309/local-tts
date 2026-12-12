@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Qwen3-TTS 克隆配音台</title>
+<style>
+  :root{
+    --bg:#0e1014; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --fg:#e8ecf3; --dim:#8b94a6; --acc:#c8a35a; --acc2:#e0bd7a;
+    --ok:#3ecf8e; --err:#f06a6a; --run:#5aa9ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.6 "Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif}
+  a{color:var(--acc2)}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 20px 60px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  h1{font-size:19px;margin:0;letter-spacing:.5px;font-weight:600}
+  h1 span{color:var(--acc)}
+  .pill{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--dim)}
+  .pill.ok{color:var(--ok);border-color:#245a41}
+  .pill.warn{color:var(--acc);border-color:#5a4a24}
+  .pill.err{color:var(--err);border-color:#5a2a2a}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .tab{padding:9px 16px;cursor:pointer;border:1px solid transparent;border-bottom:none;
+    border-radius:8px 8px 0 0;color:var(--dim);font-size:14px}
+  .tab.active{background:var(--panel);color:var(--fg);border-color:var(--line)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card h2{font-size:14px;margin:0 0 14px;color:var(--acc);font-weight:600;letter-spacing:.4px}
+  label{display:block;font-size:12.5px;color:var(--dim);margin:12px 0 5px}
+  input[type=text],input[type=number],textarea,select{
+    width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+    border-radius:8px;padding:9px 11px;font:inherit;outline:none}
+  input:focus,textarea:focus,select:focus{border-color:var(--acc)}
+  textarea{resize:vertical;min-height:180px;line-height:1.8}
+  input[type=file]{width:100%;background:var(--panel2);border:1px dashed var(--line);
+    border-radius:8px;padding:12px;color:var(--dim);font-size:13px}
+  .row{display:flex;gap:10px;align-items:center}
+  .row > *{flex:1}
+  .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--fg);
+    margin:10px 0;cursor:pointer;user-select:none}
+  .chk input{width:15px;height:15px;accent-color:var(--acc)}
+  button{background:var(--acc);color:#1b1508;border:none;border-radius:8px;
+    padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;transition:.15s}
+  button:hover{background:var(--acc2)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:400}
+  button.ghost:hover{border-color:var(--acc);color:var(--acc)}
+  button.danger{background:transparent;border:1px solid #4a2a2a;color:#c98a8a;font-weight:400;
+    padding:5px 10px;font-size:12px}
+  button.danger:hover{border-color:var(--err);color:var(--err)}
+  .hint{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.7}
+  .count{font-size:12px;color:var(--dim);text-align:right;margin-top:4px}
+  .vlist{margin-top:8px;display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
+  .voice{display:flex;align-items:center;gap:10px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+  .voice .nm{font-weight:600;font-size:13.5px}
+  .voice .meta{font-size:11.5px;color:var(--dim)}
+  .voice .sp{flex:1}
+  .voice audio{height:30px;max-width:190px}
+  .empty{color:var(--dim);font-size:13px;text-align:center;padding:22px 0}
+  .bar{height:7px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:10px 0 6px}
+  .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8f6f32,var(--acc2));
+    transition:width .25s}
+  .rows{margin-top:10px;max-height:430px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+  .lrow{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);
+    border-radius:8px;padding:8px 11px;font-size:13px}
+  .lrow .idx{color:var(--dim);font-variant-numeric:tabular-nums;min-width:26px}
+  .lrow .tx{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lrow .st{font-size:11.5px;min-width:52px;text-align:right}
+  .st.done{color:var(--ok)} .st.failed{color:var(--err)} .st.running{color:var(--run)}
+  .st.pending{color:var(--dim)} .st.skipped{color:var(--dim)}
+  .lrow audio{height:28px;max-width:180px}
+  .lrow a{font-size:12px}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .toast{position:fixed;right:20px;bottom:20px;background:var(--panel);border:1px solid var(--line);
+    border-left:3px solid var(--acc);border-radius:8px;padding:11px 16px;font-size:13px;
+    box-shadow:0 8px 24px #0008;opacity:0;transform:translateY(8px);transition:.25s;max-width:420px}
+  .toast.show{opacity:1;transform:none}
+  .toast.err{border-left-color:var(--err)}
+  .toast.ok{border-left-color:var(--ok)}
+  .hidden{display:none!important}
+  .slider{display:flex;align-items:center;gap:10px}
+  .slider input[type=range]{flex:1;accent-color:var(--acc)}
+  .slider b{font-size:12px;color:var(--acc2);min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Qwen3-TTS <span>克隆配音台</span></h1>
+    <div class="pill" id="stModel">模型未加载</div>
+    <div class="pill" id="stDev">-</div>
+    <div class="pill" id="stVoice">0 个音色</div>
+    <div class="sp" style="flex:1"></div>
+    <button class="ghost" onclick="openOutput()">打开输出文件夹</button>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="voice">① 音色克隆</div>
+    <div class="tab" data-tab="synth">② 批量合成</div>
+  </div>
+
+  <!-- ================= 音色 ================= -->
+  <section id="tab-voice">
+    <div class="grid">
+      <div class="card">
+        <h2>新建音色（一次克隆，永久复用）</h2>
+        <label>音色名</label>
+        <input type="text" id="vName" placeholder="例如：皇上 / 旁白 / 老臣" />
+        <label>参考音频（3 秒以上，干声最佳，wav/mp3/m4a 都行）</label>
+        <input type="file" id="vAudio" accept=".wav,.mp3,.m4a,.flac,.ogg,.aac" />
+        <label>参考音频里说的原文（可选，填了相似度更高）</label>
+        <textarea id="vText" style="min-height:70px"
+          placeholder="把参考音频里那句话原样打出来；不知道就留空并勾选下面的纯声纹模式"></textarea>
+        <label class="chk"><input type="checkbox" id="vXvec" />
+          纯声纹模式（不填原文，只取音色，相似度略降）</label>
+        <div class="toolbar">
+          <button id="btnCreate" onclick="createVoice()">创建音色</button>
+        </div>
+        <div class="hint">克隆结果存成 <code>voices/&lt;名字&gt;.qwen3tts</code>，
+          以后合成直接加载，不会重复分析参考音频。</div>
+      </div>
+
+      <div class="card">
+        <h2>音色库</h2>
+        <div class="vlist" id="vlist"><div class="empty">还没有音色，先在左边建一个</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 合成 ================= -->
+  <section id="tab-synth" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h2>输入文本（一行一句）</h2>
+        <label>音色</label>
+        <select id="sVoice"></select>
+        <label>台词，按回车换行分隔</label>
+        <textarea id="sText" placeholder="朕统御天下二十载，岂容尔等在此放肆。
+传朕旨意，即刻启程。
+朕知道了。"></textarea>
+        <div class="count" id="sCount">0 行</div>
+
+        <label class="chk"><input type="checkbox" id="sPost" checked />
+          帝王后期（降调 + 胸腔共鸣 + 大殿混响）</label>
+        <div class="row">
+          <div>
+            <label style="margin-top:0">变调 <span class="hint">负=更低沉</span></label>
+            <div class="slider"><input type="range" id="sSemi" min="-4" max="2" step="0.5" value="-1.5" />
+              <b id="sSemiV">-1.5</b></div>
+          </div>
+          <div>
+            <label style="margin-top:0">语速</label>
+            <div class="slider"><input type="range" id="sTempo" min="0.8" max="1.15" step="0.01" value="0.94" />
+              <b id="sTempoV">0.94</b></div>
+          </div>
+        </div>
+        <div class="row">
+          <div><label>文件名最多几个字</label>
+            <input type="number" id="sMax" value="40" min="8" max="120" /></div>
+          <div><label>文件名前缀（可选）</label>
+            <input type="text" id="sPrefix" placeholder="ep01_" /></div>
+        </div>
+        <label class="chk"><input type="checkbox" id="sDedupe" /> 自动去重（相同句子只读一次）</label>
+        <div class="toolbar">
+          <button id="btnSynth" onclick="startSynth()">开始合成</button>
+          <button class="ghost" id="btnCancel" onclick="cancelJob()" disabled>取消</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>进度</h2>
+        <div class="bar"><i id="pbar"></i></div>
+        <div class="hint" id="pinfo">等待开始</div>
+        <div class="rows" id="rows"></div>
+        <div class="toolbar hidden" id="doneBar">
+          <button class="ghost" onclick="downloadZip()">打包下载 zip</button>
+          <button class="ghost" onclick="openOutput()">打开输出文件夹</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <h2>历史输出</h2>
+      <div id="history"><div class="empty">还没有输出</div></div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let jobId = null, pollTimer = null;
+
+function toast(msg, kind){
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (kind ? ' ' + kind : '');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.className = 'toast' + (kind ? ' ' + kind : ''), 3200);
+}
+
+document.querySelectorAll('.tab').forEach(el => el.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+  $('tab-voice').classList.toggle('hidden', el.dataset.tab !== 'voice');
+  $('tab-synth').classList.toggle('hidden', el.dataset.tab !== 'synth');
+  if (el.dataset.tab === 'synth') { loadVoices(); loadHistory(); }
+});
+
+async function refreshStatus(){
+  try {
+    const s = await (await fetch('/api/status')).json();
+    $('stModel').textContent = s.mock ? 'MOCK 演示模式' : (s.model_loaded ? '模型已加载' : '模型未加载（首次合成时加载）');
+    $('stModel').className = 'pill ' + (s.mock ? 'warn' : (s.model_loaded ? 'ok' : ''));
+    $('stDev').textContent = s.device + ' · ' + s.model_id.split('/').pop();
+    $('stVoice').textContent = s.voices + ' 个音色';
+  } catch(e){}
+}
+
+async function loadVoices(){
+  const vs = await (await fetch('/api/voices')).json();
+  $('stVoice').textContent = vs.length + ' 个音色';
+  const sel = $('sVoice');
+  const cur = sel.value;
+  sel.innerHTML = vs.length ? '' : '<option value="">（先创建音色）</option>';
+  vs.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v.name; o.textContent = v.name + '（' + (v.created_at || '') + '）';
+    sel.appendChild(o);
+  });
+  if (cur && vs.some(v => v.name === cur)) sel.value = cur;
+
+  const box = $('vlist');
+  if (!vs.length){ box.innerHTML = '<div class="empty">还没有音色，先在左边建一个</div>'; return; }
+  box.innerHTML = '';
+  vs.forEach(v => {
+    const d = document.createElement('div');
+    d.className = 'voice';
+    d.innerHTML = `<div><div class="nm">${esc(v.name)}</div>
+      <div class="meta">${v.created_at} · 参考音 ${v.duration_sec || 0}s ·
+      ${v.mode === 'prompt' ? '已存声纹' : '加载时重算'}${v.x_vector_only ? ' · 纯声纹' : ''}</div></div>
+      <div class="sp"></div>
+      <audio controls preload="none" src="/api/voices/${encodeURIComponent(v.name)}/ref"></audio>
+      <button class="danger" onclick="delVoice('${esc(v.name).replace(/'/g,'')}')">删除</button>`;
+    box.appendChild(d);
+  });
+}
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function createVoice(){
+  const name = $('vName').value.trim();
+  const file = $('vAudio').files[0];
+  if (!name) return toast('先起个音色名', 'err');
+  if (!file) return toast('先选一段参考音频', 'err');
+  const fd = new FormData();
+  fd.append('name', name);
+  fd.append('ref_text', $('vText').value.trim());
+  fd.append('x_vector_only', $('vXvec').checked ? 'true' : 'false');
+  fd.append('audio', file);
+  $('btnCreate').disabled = true;
+  $('btnCreate').textContent = '克隆中…（首次会先加载模型，可能要几分钟）';
+  try {
+    const r = await fetch('/api/voices', {method:'POST', body: fd});
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const m = await r.json();
+    toast('音色「' + m.name + '」已创建', 'ok');
+    $('vName').value = ''; $('vText').value = ''; $('vAudio').value = ''; $('vXvec').checked = false;
+    await loadVoices(); refreshStatus();
+  } catch(e){ toast('创建失败：' + e.message, 'err'); }
+  finally { $('btnCreate').disabled = false; $('btnCreate').textContent = '创建音色'; }
+}
+
+async function delVoice(name){
+  if (!confirm('删除音色「' + name + '」？')) return;
+  const r = await fetch('/api/voices/' + encodeURIComponent(name), {method:'DELETE'});
+  if (r.ok){ toast('已删除', 'ok'); loadVoices(); refreshStatus(); }
+  else toast('删除失败', 'err');
+}
+
+// -------- 合成 --------
+const updCount = () => {
+  const n = $('sText').value.split(/\r?\n/).filter(s => s.trim()).length;
+  $('sCount').textContent = n + ' 行';
+};
+$('sText').addEventListener('input', updCount);
+$('sSemi').addEventListener('input', e => $('sSemiV').textContent = (+e.target.value).toFixed(1));
+$('sTempo').addEventListener('input', e => $('sTempoV').textContent = (+e.target.value).toFixed(2));
+
+async function startSynth(){
+  const voice = $('sVoice').value;
+  const text = $('sText').value;
+  if (!voice) return toast('先选音色', 'err');
+  if (!text.trim()) return toast('文本是空的', 'err');
+  $('btnSynth').disabled = true; $('btnCancel').disabled = false;
+  $('rows').innerHTML = ''; $('doneBar').classList.add('hidden');
+  $('pbar').style.width = '0%'; $('pinfo').textContent = '提交任务…';
+  try {
+    const r = await fetch('/api/synthesize', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        voice, text,
+        use_post: $('sPost').checked,
+        semitone: +$('sSemi').value,
+        tempo: +$('sTempo').value,
+        max_chars: +$('sMax').value,
+        prefix: $('sPrefix').value.trim(),
+        dedupe: $('sDedupe').checked
+      })
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    jobId = (await r.json()).job_id;
+    poll();
+  } catch(e){
+    toast('提交失败：' + e.message, 'err');
+    $('btnSynth').disabled = false; $('btnCancel').disabled = true;
+  }
+}
+
+function poll(){
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(async () => {
+    try {
+      const j = await (await fetch('/api/jobs/' + jobId)).json();
+      render(j);
+      if (j.status === 'pending' || j.status === 'running') poll();
+      else {
+        $('btnSynth').disabled = false; $('btnCancel').disabled = true;
+        if (j.status === 'done'){ toast('合成完成，共 ' + j.done + ' 个文件', 'ok'); loadHistory(); }
+        else if (j.status === 'failed') toast('失败：' + (j.error || ''), 'err');
+        else toast('已取消', '');
+      }
+    } catch(e){ poll(); }
+  }, 600);
+}
+
+function render(j){
+  const pct = j.total ? Math.round(j.done / j.total * 100) : 0;
+  $('pbar').style.width = pct + '%';
+  $('pinfo').textContent = `${j.done}/${j.total} · ${j.status} · ${j.elapsed}s` + (j.error ? ' · ' + j.error : '');
+  const byName = {};
+  (j.files || []).forEach(f => byName[f.name] = f.url);
+  const box = $('rows');
+  j.lines.forEach(l => {
+    let el = box.querySelector('[data-i="' + l.index + '"]');
+    if (!el){
+      el = document.createElement('div');
+      el.className = 'lrow'; el.dataset.i = l.index;
+      el.innerHTML = `<div class="idx">${l.index}</div><div class="tx"></div>
+        <div class="st"></div><div class="pl"></div>`;
+      box.appendChild(el);
+    }
+    el.querySelector('.tx').textContent = l.text;
+    el.querySelector('.tx').title = l.text;
+    const st = el.querySelector('.st');
+    st.className = 'st ' + l.status;
+    st.textContent = ({pending:'等待', running:'合成中', done:'完成', failed:'失败', skipped:'跳过'})[l.status] || l.status;
+    const pl = el.querySelector('.pl');
+    if (l.status === 'done' && byName[l.file] && !pl.dataset.done){
+      pl.dataset.done = '1';
+      pl.innerHTML = `<audio controls preload="none" src="${byName[l.file]}"></audio>
+        <a href="${byName[l.file]}" download>下载</a>`;
+    }
+    if (l.status === 'failed' && l.error){ el.title = l.error; }
+  });
+  if (j.status === 'done' || j.status === 'cancelled') $('doneBar').classList.remove('hidden');
+}
+
+async function cancelJob(){
+  if (!jobId) return;
+  await fetch('/api/jobs/' + jobId + '/cancel', {method:'POST'});
+  toast('已请求取消');
+}
+
+function downloadZip(){
+  if (!jobId) return;
+  window.location = '/api/jobs/' + jobId + '/zip';
+}
+
+async function openOutput(){
+  const r = await (await fetch('/api/open-output', {method:'POST'})).json();
+  if (!r.ok) toast('输出目录：' + r.path);
+}
+
+async function loadHistory(){
+  const hs = await (await fetch('/api/outputs')).json();
+  const box = $('history');
+  if (!hs.length){ box.innerHTML = '<div class="empty">还没有输出</div>'; return; }
+  box.innerHTML = '';
+  hs.slice(0, 12).forEach(h => {
+    const d = document.createElement('div');
+    d.style.cssText = 'margin-bottom:14px';
+    d.innerHTML = `<div class="meta" style="font-size:12.5px;color:var(--dim);margin-bottom:6px">
+      <b style="color:var(--fg)">${esc(h.name)}</b> · ${h.count} 个文件</div>`;
+    const list = document.createElement('div');
+    list.className = 'rows'; list.style.maxHeight = '190px';
+    h.files.forEach(f => {
+      const r = document.createElement('div');
+      r.className = 'lrow';
+      r.innerHTML = `<div class="tx">${esc(f.name)}</div>
+        <div class="pl"><audio controls preload="none" src="${f.url}"></audio>
+        <a href="${f.url}" download>下载</a></div>`;
+      list.appendChild(r);
+    });
+    d.appendChild(list);
+    box.appendChild(d);
+  });
+}
+
+// boot
+refreshStatus(); loadVoices(); updCount(); loadHistory();
+setInterval(refreshStatus, 5000);
+</script>
+</body>
+</html>

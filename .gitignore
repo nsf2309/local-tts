@@ -1,0 +1,33 @@
+# ---- 运行环境 ----
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.eggs/
+
+# ---- 运行时产物 ----
+logs/
+models/
+output/
+voices/
+uploads/
+config.local.json
+
+# ---- 音色与音频资产（含个人声纹，不入库） ----
+*.qwen3tts
+*.mp3
+*.wav
+*.m4a
+*.flac
+!docs/screenshots/**
+
+# ---- 系统 / 编辑器 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp

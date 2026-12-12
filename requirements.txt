@@ -1,0 +1,11 @@
+# 这是经过实际跑通的版本组合，先锁定，避免上游破坏性更新导致装完跑不起来
+# （qwen-tts 对 transformers 版本敏感，5.x 会直接加载失败）
+# 想追新可以改成 >= ，但请自行验证
+fastapi==0.168.0
+uvicorn==0.56.0
+python-multipart==0.0.34
+qwen-tts==0.1.1
+transformers==4.57.3
+modelscope==1.40.3
+soundfile==0.14.0
+imageio-ffmpeg==0.8.2

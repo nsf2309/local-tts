@@ -1,0 +1,65 @@
+name: smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ui-smoke:
+    name: UI + API smoke (mock mode, no model)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install lightweight deps (mock 模式不需要 torch / qwen-tts)
+        run: |
+          python -m pip install --upgrade pip
+          pip install fastapi uvicorn python-multipart imageio-ffmpeg
+
+      - name: Start server in mock mode
+        shell: bash
+        run: |
+          export TTS_MOCK=1
+          export TTS_PORT=7860
+          export TTS_NO_BROWSER=1
+          python app.py &
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:7860/api/status > /dev/null; then break; fi
+            sleep 1
+          done
+
+      - name: Smoke test API
+        shell: bash
+        run: |
+          set -e
+          curl -sf http://127.0.0.1:7860/api/status
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7860/)" = "200"
+
+      - name: Static checks
+        run: |
+          python -m py_compile app.py engine.py bootstrap.py
+          python -c "import os;assert os.path.getsize('ui/index.html') > 5000"
+
+      - name: Check start.bat line endings
+        shell: bash
+        run: |
+          python - <<'PY'
+          data = open("start.bat", "rb").read()
+          assert b"\r\n" in data, "start.bat 必须是 CRLF 换行"
+          assert b"\xef\xbb\xbf" not in data, "start.bat 不能带 BOM"
+          bad = [i for i, b in enumerate(data) if b > 127]
+          assert not bad, f"start.bat 必须纯 ASCII，发现非 ASCII 字节：{bad[:5]}"
+          print("start.bat OK")
+          PY
